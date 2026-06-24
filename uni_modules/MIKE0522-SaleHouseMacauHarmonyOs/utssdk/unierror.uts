@@ -1,0 +1,46 @@
+/**
+ * unierror.uts
+ * 插件错误定义与实现
+ */
+import { PluginErrorCode, PluginFail } from "./interface.uts"
+
+/**
+ * 错误主题 - 插件名称
+ */
+export const UniErrorSubject = 'SaleHouseMacauHarmonyOs';
+
+/**
+ * 错误码及对应的错误信息
+ * @UniError
+ */
+export const PluginErrors : Map<PluginErrorCode, string> = new Map([
+  [9010001, '应用未安装或不存在'],
+  [9010002, '唤醒应用失败'],
+  [9010003, '权限申请失败'],
+  [9010004, '设置桌面角标失败'],
+  [9010005, '打开URL失败'],
+  [9010006, '极光推送初始化或操作失败'],
+  [9010007, '获取设备信息失败'],
+  [9010008, '剪贴板操作失败'],
+  [9010009, '系统操作失败'],
+]);
+
+/**
+ * 错误对象实现
+ */
+export class PluginFailImpl extends UniError implements PluginFail {
+
+  override errCode : PluginErrorCode
+
+  /**
+   * 错误对象构造函数
+   * @param errCode 错误码
+   * @param errMsg 自定义错误信息（可选，不传则使用默认信息）
+   */
+  constructor(errCode : PluginErrorCode, errMsg ?: string) {
+    super();
+    this.errSubject = UniErrorSubject;
+    this.errCode = errCode;
+    this.errMsg = errMsg ?? (PluginErrors.get(errCode) ?? "");
+  }
+}

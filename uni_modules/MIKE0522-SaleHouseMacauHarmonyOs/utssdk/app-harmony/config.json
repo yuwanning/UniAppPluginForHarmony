@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+  },
+  "permissions": [
+    "ohos.permission.INTERNET",
+    "ohos.permission.GET_NETWORK_INFO",
+    "ohos.permission.NOTIFICATION"
+  ],
+  "parameters": {
+    "jpush_appkey": {
+      "description": "极光推送AppKey",
+      "type": "string",
+      "required": false
+    }
+  }
+}

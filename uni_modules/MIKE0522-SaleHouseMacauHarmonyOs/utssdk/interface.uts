@@ -1,0 +1,196 @@
+/**
+ * interface.uts
+ * UTS插件接口定义文件 - 鸿蒙适配插件
+ * 包含：Runtime API、权限管理、极光推送、设备信息、剪贴板、应用管理等接口定义
+ */
+
+// ========================
+// 错误码定义
+// ========================
+export type PluginErrorCode = 9010001 | 9010002 | 9010003 | 9010004 | 9010005 | 9010006 | 9010007 | 9010008 | 9010009;
+export interface PluginFail extends IUniError {
+  errCode : PluginErrorCode
+}
+
+// ========================
+// 应用唤醒参数 (参考 plus.runtime.arguments)
+// ========================
+export type GetLaunchArgumentsSuccess = (args : UTSJSONObject) => void;
+export type GetLaunchArgumentsFail = (error : PluginFail) => void;
+export type GetLaunchArgumentsOptions = {
+  success ?: GetLaunchArgumentsSuccess,
+  fail ?: GetLaunchArgumentsFail,
+  complete ?: (res : any) => void
+}
+export type GetLaunchArguments = (options : GetLaunchArgumentsOptions) => void
+
+// ========================
+// 判断应用是否安装 (参考 plus.runtime.isApplicationExist)
+// ========================
+export type IsApplicationExist = (packageName : string) => boolean
+
+// ========================
+// 唤醒其他应用 (参考 plus.runtime.launchApplication)
+// ========================
+export type LaunchApplicationSuccess = () => void;
+export type LaunchApplicationFail = (error : PluginFail) => void;
+export type LaunchApplicationOptions = {
+  success ?: LaunchApplicationSuccess,
+  fail ?: LaunchApplicationFail,
+  complete ?: (res : any) => void
+}
+export type LaunchApplication = (packageName : string, options ?: LaunchApplicationOptions) => void
+
+// ========================
+// 权限管理
+// ========================
+export type HasPermission = (permission : string) => boolean
+
+export type RequestPermissionSuccess = (granted : boolean) => void;
+export type RequestPermissionFail = (error : PluginFail) => void;
+export type RequestPermissionOptions = {
+  success ?: RequestPermissionSuccess,
+  fail ?: RequestPermissionFail,
+  complete ?: (res : any) => void
+}
+export type RequestPermission = (permission : string, options ?: RequestPermissionOptions) => void
+
+export type OpenPermissionSettingsSuccess = () => void;
+export type OpenPermissionSettingsFail = (error : PluginFail) => void;
+export type OpenPermissionSettingsOptions = {
+  permission ?: string,
+  success ?: OpenPermissionSettingsSuccess,
+  fail ?: OpenPermissionSettingsFail,
+  complete ?: (res : any) => void
+}
+export type OpenPermissionSettings = (options ?: OpenPermissionSettingsOptions) => void
+
+// ========================
+// 桌面图标小红点 (参考 plus.runtime.setBadgeNumber)
+// ========================
+export type SetBadgeNumberSuccess = () => void;
+export type SetBadgeNumberFail = (error : PluginFail) => void;
+export type SetBadgeNumberOptions = {
+  success ?: SetBadgeNumberSuccess,
+  fail ?: SetBadgeNumberFail,
+  complete ?: (res : any) => void
+}
+export type SetBadgeNumber = (num : number, options ?: SetBadgeNumberOptions) => void
+
+// ========================
+// WebView打开URL (参考 plus.runtime.openURL)
+// ========================
+export type OpenURLSuccess = () => void;
+export type OpenURLFail = (error : PluginFail) => void;
+export type OpenURLOptions = {
+  success ?: OpenURLSuccess,
+  fail ?: OpenURLFail,
+  complete ?: (res : any) => void
+}
+export type OpenURL = (url : string, options ?: OpenURLOptions) => void
+
+// ========================
+// 获取应用版本号 (参考 plus.runtime.version)
+// ========================
+export type GetVersion = () => string
+
+// ========================
+// 新增：应用信息方法
+// ========================
+// 获取应用版本编码 (参考 plus.runtime.versionCode)
+export type GetVersionCode = () => string
+
+// 获取应用包名 (参考 plus.runtime.appid 类似功能)
+export type GetBundleName = () => string
+
+// 获取应用显示名称 (参考 plus.runtime.appname)
+export type GetAppName = () => string
+
+// ========================
+// 新增：设备信息方法
+// ========================
+// 获取设备信息对象 (参考 plus.device)
+export type DeviceInfo = {
+  brand : string,
+  model : string,
+  osType : string,
+  osVersion : string,
+  sdkVersion : string,
+  language : string,
+  region : string
+}
+
+export type GetDeviceInfo = () => DeviceInfo
+
+// 获取设备型号 (参考 plus.device.model)
+export type GetDeviceModel = () => string
+
+// 获取设备品牌 (参考 plus.device.vendor)
+export type GetDeviceBrand = () => string
+
+// 获取操作系统名称
+export type GetSystemType = () => string
+
+// 获取操作系统版本 (参考 plus.device.osVersion)
+export type GetSystemVersion = () => string
+
+// 获取屏幕宽度(px) (参考 plus.screen.width)
+export type GetScreenWidth = () => number
+
+// 获取屏幕高度(px) (参考 plus.screen.height)
+export type GetScreenHeight = () => number
+
+// ========================
+// 新增：剪贴板方法
+// ========================
+export type ClipboardTextSuccess = (text : string) => void;
+export type ClipboardTextFail = (error : PluginFail) => void;
+export type ClipboardTextOptions = {
+  success ?: ClipboardTextSuccess,
+  fail ?: ClipboardTextFail,
+  complete ?: (res : any) => void
+}
+export type GetClipboardText = (options : ClipboardTextOptions) => void
+export type SetClipboardText = (text : string, options ?: ClipboardTextOptions) => void
+
+// ========================
+// 新增：退出应用 (参考 plus.runtime.quit)
+// ========================
+export type ExitApp = () => void
+
+// ========================
+// 极光推送
+// ========================
+export type PushMessage = {
+  message ?: string,
+  extras ?: UTSJSONObject,
+  title ?: string,
+  notificationId ?: number
+}
+
+export type PushConnectionStatusCallback = (status : boolean) => void;
+export type PushRemoteMessageCallback = (message : PushMessage) => void;
+export type PushLocalNotificationCallback = (notification : PushMessage) => void;
+
+export type PushInitOptions = {
+  appKey : string,
+  channel ?: string,
+  isProduction ?: boolean,
+  success ?: () => void,
+  fail ?: (error : PluginFail) => void,
+  complete ?: (res : any) => void
+}
+
+export type PushAliasOptions = {
+  alias : string,
+  sequence ?: number,
+  success ?: () => void,
+  fail ?: (error : PluginFail) => void,
+  complete ?: (res : any) => void
+}
+
+export type PushInit = (options : PushInitOptions) => void
+export type PushSetAlias = (options : PushAliasOptions) => void
+export type PushOnConnectionStatus = (callback : PushConnectionStatusCallback) => void
+export type PushOnRemoteMessage = (callback : PushRemoteMessageCallback) => void
+export type PushOnLocalNotification = (callback : PushLocalNotificationCallback) => void

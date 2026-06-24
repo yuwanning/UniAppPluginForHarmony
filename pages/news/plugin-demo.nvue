@@ -1,0 +1,815 @@
+<template>
+  <view class="container">
+    <!-- 顶部标题 -->
+    <view class="header">
+      <text class="header-title">鸿蒙插件API演示</text>
+      <text class="header-sub">SaleHouseMacauHarmonyOs</text>
+    </view>
+
+    <scroll-view class="scroll-area" scroll-y="true">
+
+      <!-- 一、Runtime API -->
+      <view class="section">
+        <text class="section-title">一、Runtime API</text>
+
+        <view class="btn-row">
+          <view class="btn" @click="testGetVersion">
+            <text class="btn-text">获取版本号</text>
+          </view>
+          <view class="btn" @click="testGetVersionCode">
+            <text class="btn-text">获取版本编码</text>
+          </view>
+        </view>
+
+        <view class="btn-row">
+          <view class="btn" @click="testGetBundleName">
+            <text class="btn-text">获取包名</text>
+          </view>
+          <view class="btn" @click="testGetAppName">
+            <text class="btn-text">获取应用名</text>
+          </view>
+        </view>
+
+        <view class="btn" @click="testGetLaunchArguments">
+          <text class="btn-text">获取唤醒参数</text>
+        </view>
+
+        <view class="btn" @click="testIsApplicationExist">
+          <text class="btn-text">判断应用是否安装</text>
+        </view>
+
+        <view class="btn" @click="testLaunchApplication">
+          <text class="btn-text">唤醒其他应用</text>
+        </view>
+
+        <view class="btn" @click="testOpenURL">
+          <text class="btn-text">打开URL</text>
+        </view>
+
+        <view class="btn" @click="testSetBadgeNumber">
+          <text class="btn-text">设置桌面角标(3)</text>
+        </view>
+
+        <view class="btn" @click="testClearBadge">
+          <text class="btn-text">清除桌面角标</text>
+        </view>
+      </view>
+
+      <!-- 二、权限管理 -->
+      <view class="section">
+        <text class="section-title">二、权限管理</text>
+
+        <view class="btn" @click="testHasPermission">
+          <text class="btn-text">检查相机权限</text>
+        </view>
+
+        <view class="btn" @click="testRequestPermission">
+          <text class="btn-text">申请相机权限</text>
+        </view>
+
+        <view class="btn" @click="testOpenPermissionSettings">
+          <text class="btn-text">跳转权限设置页</text>
+        </view>
+      </view>
+
+      <!-- 三、设备信息 -->
+      <view class="section">
+        <text class="section-title">三、设备信息</text>
+
+        <view class="btn" @click="testGetDeviceInfo">
+          <text class="btn-text">获取设备信息</text>
+        </view>
+
+        <view class="btn-row">
+          <view class="btn" @click="testGetDeviceModel">
+            <text class="btn-text">设备型号</text>
+          </view>
+          <view class="btn" @click="testGetDeviceBrand">
+            <text class="btn-text">设备品牌</text>
+          </view>
+        </view>
+
+        <view class="btn-row">
+          <view class="btn" @click="testGetSystemType">
+            <text class="btn-text">系统名称</text>
+          </view>
+          <view class="btn" @click="testGetSystemVersion">
+            <text class="btn-text">系统版本</text>
+          </view>
+        </view>
+
+        <view class="btn-row">
+          <view class="btn" @click="testGetScreenWidth">
+            <text class="btn-text">屏幕宽度</text>
+          </view>
+          <view class="btn" @click="testGetScreenHeight">
+            <text class="btn-text">屏幕高度</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 四、剪贴板 & 系统操作 -->
+      <view class="section">
+        <text class="section-title">四、剪贴板 & 系统操作</text>
+
+        <view class="btn" @click="testSetClipboardText">
+          <text class="btn-text">写入剪贴板</text>
+        </view>
+
+        <view class="btn" @click="testGetClipboardText">
+          <text class="btn-text">读取剪贴板</text>
+        </view>
+
+        <view class="btn btn-danger" @click="testExitApp">
+          <text class="btn-text btn-text-danger">退出应用</text>
+        </view>
+      </view>
+
+      <!-- 五、极光推送 -->
+      <view class="section">
+        <text class="section-title">五、极光推送</text>
+
+        <view class="btn" @click="testPushInit">
+          <text class="btn-text">初始化极光推送</text>
+        </view>
+
+        <view class="btn" @click="testPushSetAlias">
+          <text class="btn-text">设置推送别名</text>
+        </view>
+
+        <view class="btn" @click="testPushOnConnectionStatus">
+          <text class="btn-text">监听连接状态</text>
+        </view>
+
+        <view class="btn" @click="testPushOnRemoteMessage">
+          <text class="btn-text">监听远程消息</text>
+        </view>
+
+        <view class="btn" @click="testPushOnLocalNotification">
+          <text class="btn-text">监听本地通知</text>
+        </view>
+      </view>
+
+      <!-- 日志区域 -->
+      <view class="section log-section">
+        <view class="log-header">
+          <text class="section-title">调用日志</text>
+          <view class="btn-small" @click="clearLog">
+            <text class="btn-small-text">清空</text>
+          </view>
+        </view>
+        <view class="log-content">
+          <text class="log-text" v-for="(log, index) in logList" :key="index">{{log}}</text>
+          <text class="log-empty" v-if="logList.length === 0">暂无日志，点击上方按钮测试</text>
+        </view>
+      </view>
+
+    </scroll-view>
+  </view>
+</template>
+
+<script>
+  // #ifdef APP-HARMONY
+  import {
+    getVersion, getVersionCode, getBundleName, getAppName,
+    getLaunchArguments, isApplicationExist, launchApplication,
+    setBadgeNumber, openURL,
+    hasPermission, requestPermission, openPermissionSettings,
+    getDeviceInfo, getDeviceModel, getDeviceBrand,
+    getSystemType, getSystemVersion,
+    getScreenWidth, getScreenHeight,
+    getClipboardText, setClipboardText, exitApp,
+    pushInit, pushSetAlias,
+    pushOnConnectionStatus, pushOnRemoteMessage, pushOnLocalNotification
+  } from '@/uni_modules/MIKE0522-SaleHouseMacauHarmonyOs'
+  // #endif
+
+  export default {
+    data() {
+      return {
+        logList: [],
+        // 测试用包名（可替换为实际目标应用包名）
+        testPackageName: 'com.tencent.mm',
+        // 测试用URL
+        testURL: 'https://www.baidu.com',
+        // 极光推送AppKey（替换为实际的AppKey）
+        jpushAppKey: 'your-jpush-appkey'
+      }
+    },
+    onLoad() {
+      this.addLog('--- 鸿蒙插件API演示页面已加载 ---')
+    },
+    methods: {
+      // 日志工具方法
+      addLog(msg) {
+        const time = new Date().toLocaleTimeString()
+        this.logList.unshift('[' + time + '] ' + msg)
+        // 最多保留100条日志
+        if (this.logList.length > 100) {
+          this.logList.pop()
+        }
+      },
+      clearLog() {
+        this.logList = []
+      },
+      // 弹窗显示结果
+      showResult(title, msg) {
+        uni.showModal({
+          title: title,
+          content: '' + msg,
+          showCancel: false
+        })
+      },
+
+      // ========== 一、Runtime API ==========
+
+      // 获取版本号
+      testGetVersion() {
+        // #ifdef APP-HARMONY
+        try {
+          const ver = getVersion()
+          this.addLog('版本号: ' + ver)
+          this.showResult('版本号', ver)
+        } catch (e) {
+          this.addLog('获取版本号失败: ' + e.message)
+          this.showResult('错误', '获取版本号失败: ' + e.message)
+        }
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 获取版本编码
+      testGetVersionCode() {
+        // #ifdef APP-HARMONY
+        try {
+          const code = getVersionCode()
+          this.addLog('版本编码: ' + code)
+          this.showResult('版本编码', code)
+        } catch (e) {
+          this.addLog('获取版本编码失败: ' + e.message)
+          this.showResult('错误', '获取版本编码失败: ' + e.message)
+        }
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 获取包名
+      testGetBundleName() {
+        // #ifdef APP-HARMONY
+        try {
+          const name = getBundleName()
+          this.addLog('包名: ' + name)
+          this.showResult('包名', name)
+        } catch (e) {
+          this.addLog('获取包名失败: ' + e.message)
+          this.showResult('错误', '获取包名失败: ' + e.message)
+        }
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 获取应用名
+      testGetAppName() {
+        // #ifdef APP-HARMONY
+        try {
+          const name = getAppName()
+          this.addLog('应用名: ' + name)
+          this.showResult('应用名', name)
+        } catch (e) {
+          this.addLog('获取应用名失败: ' + e.message)
+          this.showResult('错误', '获取应用名失败: ' + e.message)
+        }
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 获取唤醒参数
+      testGetLaunchArguments() {
+        // #ifdef APP-HARMONY
+        getLaunchArguments({
+          success: (args) => {
+            this.addLog('唤醒参数: ' + JSON.stringify(args))
+          },
+          fail: (err) => {
+            this.addLog('获取唤醒参数失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 判断应用是否安装
+      testIsApplicationExist() {
+        // #ifdef APP-HARMONY
+        const pkg = this.testPackageName
+        const exist = isApplicationExist(pkg)
+        this.addLog(pkg + ' 是否安装: ' + (exist ? '已安装' : '未安装'))
+        this.showResult('应用安装检查', pkg + ' ' + (exist ? '已安装' : '未安装'))
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 唤醒其他应用
+      testLaunchApplication() {
+        // #ifdef APP-HARMONY
+        launchApplication(this.testPackageName, {
+          success: () => {
+            this.addLog('唤醒应用成功: ' + this.testPackageName)
+          },
+          fail: (err) => {
+            this.addLog('唤醒应用失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 打开URL
+      testOpenURL() {
+        // #ifdef APP-HARMONY
+        openURL(this.testURL, {
+          success: () => {
+            this.addLog('打开URL成功: ' + this.testURL)
+          },
+          fail: (err) => {
+            this.addLog('打开URL失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 设置桌面角标
+      testSetBadgeNumber() {
+        // #ifdef APP-HARMONY
+        setBadgeNumber(3, {
+          success: () => {
+            this.addLog('设置桌面角标成功: 3')
+          },
+          fail: (err) => {
+            this.addLog('设置桌面角标失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 清除桌面角标
+      testClearBadge() {
+        // #ifdef APP-HARMONY
+        setBadgeNumber(0, {
+          success: () => {
+            this.addLog('清除桌面角标成功')
+          },
+          fail: (err) => {
+            this.addLog('清除桌面角标失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // ========== 二、权限管理 ==========
+
+      // 检查权限
+      testHasPermission() {
+        // #ifdef APP-HARMONY
+        const permission = 'ohos.permission.CAMERA'
+        const has = hasPermission(permission)
+        this.addLog('相机权限: ' + (has ? '已授权' : '未授权'))
+        this.showResult('权限检查', '相机权限: ' + (has ? '已授权' : '未授权'))
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 申请权限
+      testRequestPermission() {
+        // #ifdef APP-HARMONY
+        requestPermission('ohos.permission.CAMERA', {
+          success: (granted) => {
+            this.addLog('申请相机权限结果: ' + (granted ? '已授权' : '被拒绝'))
+          },
+          fail: (err) => {
+            this.addLog('申请权限失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 跳转权限设置页
+      testOpenPermissionSettings() {
+        // #ifdef APP-HARMONY
+        openPermissionSettings({
+          permission: 'ohos.permission.CAMERA',
+          success: () => {
+            this.addLog('已跳转到权限设置页')
+          },
+          fail: (err) => {
+            this.addLog('跳转权限设置页失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // ========== 三、设备信息 ==========
+
+      // 获取设备信息
+      testGetDeviceInfo() {
+        // #ifdef APP-HARMONY
+        try {
+          const info = getDeviceInfo()
+          this.addLog('设备品牌: ' + info.brand)
+          this.addLog('设备型号: ' + info.model)
+          this.addLog('系统类型: ' + info.osType)
+          this.addLog('系统版本: ' + info.osVersion)
+          this.addLog('SDK版本: ' + info.sdkVersion)
+          this.addLog('语言: ' + info.language)
+          this.showResult('设备信息', '品牌: ' + info.brand + '\n型号: ' + info.model + '\n系统: ' + info.osType + '\n版本: ' + info.osVersion + '\nSDK: ' + info.sdkVersion)
+        } catch (e) {
+          this.addLog('获取设备信息失败: ' + e.message)
+          this.showResult('错误', '获取设备信息失败: ' + e.message)
+        }
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 设备型号
+      testGetDeviceModel() {
+        // #ifdef APP-HARMONY
+        const model = getDeviceModel()
+        this.addLog('设备型号: ' + model)
+        this.showResult('设备型号', model)
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 设备品牌
+      testGetDeviceBrand() {
+        // #ifdef APP-HARMONY
+        const brand = getDeviceBrand()
+        this.addLog('设备品牌: ' + brand)
+        this.showResult('设备品牌', brand)
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 系统名称
+      testGetSystemType() {
+        // #ifdef APP-HARMONY
+        const type = getSystemType()
+        this.addLog('系统名称: ' + type)
+        this.showResult('系统名称', type)
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 系统版本
+      testGetSystemVersion() {
+        // #ifdef APP-HARMONY
+        const ver = getSystemVersion()
+        this.addLog('系统版本: ' + ver)
+        this.showResult('系统版本', ver)
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 屏幕宽度
+      testGetScreenWidth() {
+        // #ifdef APP-HARMONY
+        const w = getScreenWidth()
+        this.addLog('屏幕宽度: ' + w + 'px')
+        this.showResult('屏幕宽度', w + 'px')
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 屏幕高度
+      testGetScreenHeight() {
+        // #ifdef APP-HARMONY
+        const h = getScreenHeight()
+        this.addLog('屏幕高度: ' + h + 'px')
+        this.showResult('屏幕高度', h + 'px')
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // ========== 四、剪贴板 & 系统操作 ==========
+
+      // 写入剪贴板
+      testSetClipboardText() {
+        // #ifdef APP-HARMONY
+        const text = 'Hello from UTS Plugin! ' + new Date().toLocaleTimeString()
+        setClipboardText(text, {
+          success: () => {
+            this.addLog('写入剪贴板成功: ' + text)
+          },
+          fail: (err) => {
+            this.addLog('写入剪贴板失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 读取剪贴板
+      testGetClipboardText() {
+        // #ifdef APP-HARMONY
+        getClipboardText({
+          success: (text) => {
+            this.addLog('剪贴板内容: ' + text)
+          },
+          fail: (err) => {
+            this.addLog('读取剪贴板失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 退出应用
+      testExitApp() {
+        // #ifdef APP-HARMONY
+        this.addLog('即将退出应用...')
+        exitApp()
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // ========== 五、极光推送 ==========
+
+      // 初始化极光推送
+      testPushInit() {
+        // #ifdef APP-HARMONY
+        pushInit({
+          appKey: this.jpushAppKey,
+          channel: 'default',
+          isProduction: false,
+          success: () => {
+            this.addLog('极光推送初始化成功')
+          },
+          fail: (err) => {
+            this.addLog('极光推送初始化失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 设置推送别名
+      testPushSetAlias() {
+        // #ifdef APP-HARMONY
+        const alias = 'user_' + Date.now()
+        pushSetAlias({
+          alias: alias,
+          success: () => {
+            this.addLog('设置推送别名成功: ' + alias)
+          },
+          fail: (err) => {
+            this.addLog('设置推送别名失败: ' + err.errMsg)
+          }
+        })
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 监听连接状态
+      testPushOnConnectionStatus() {
+        // #ifdef APP-HARMONY
+        pushOnConnectionStatus((isConnected) => {
+          this.addLog('极光推送连接状态: ' + (isConnected ? '已连接' : '未连接'))
+        })
+        this.addLog('已注册极光推送连接状态监听')
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 监听远程消息
+      testPushOnRemoteMessage() {
+        // #ifdef APP-HARMONY
+        pushOnRemoteMessage((message) => {
+          this.addLog('收到远程推送 - 标题: ' + (message.title || '') + ' 内容: ' + (message.message || ''))
+          if (message.extras) {
+            this.addLog('远程推送附加数据: ' + JSON.stringify(message.extras))
+          }
+        })
+        this.addLog('已注册极光推送远程消息监听')
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      },
+
+      // 监听本地通知
+      testPushOnLocalNotification() {
+        // #ifdef APP-HARMONY
+        pushOnLocalNotification((notification) => {
+          this.addLog('收到本地通知 - 标题: ' + (notification.title || '') + ' 内容: ' + (notification.message || ''))
+        })
+        this.addLog('已注册极光推送本地通知监听')
+        // #endif
+        // #ifndef APP-HARMONY
+        this.showResult('提示', '仅鸿蒙平台支持此功能')
+        // #endif
+      }
+    }
+  }
+</script>
+
+<style>
+  /* #ifndef APP-PLUS */
+  page {
+    width: 100%;
+    min-height: 100%;
+    display: flex;
+  }
+  /* #endif */
+
+  .container {
+    flex: 1;
+    flex-direction: column;
+    background-color: #f5f5f5;
+  }
+
+  .header {
+    background-color: #2F85FC;
+    padding-top: 40px;
+    padding-bottom: 20px;
+    padding-left: 20px;
+    padding-right: 20px;
+    flex-direction: column;
+  }
+
+  .header-title {
+    font-size: 20px;
+    color: #FFFFFF;
+    font-weight: bold;
+  }
+
+  .header-sub {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    margin-top: 4px;
+  }
+
+  .scroll-area {
+    flex: 1;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .section {
+    background-color: #FFFFFF;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    flex-direction: column;
+  }
+
+  .section-title {
+    font-size: 16px;
+    font-weight: bold;
+    color: #333333;
+    margin-bottom: 10px;
+  }
+
+  .btn-row {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .btn {
+    background-color: #2F85FC;
+    border-radius: 6px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 12px;
+    padding-right: 12px;
+    margin-bottom: 8px;
+    align-items: center;
+    flex: 1;
+  }
+
+  .btn-row .btn {
+    margin-right: 6px;
+  }
+
+  .btn-row .btn:last-child {
+    margin-right: 0;
+  }
+
+  .btn-danger {
+    background-color: #FF4D4F;
+  }
+
+  .btn-text {
+    font-size: 14px;
+    color: #FFFFFF;
+  }
+
+  .btn-text-danger {
+    color: #FFFFFF;
+  }
+
+  /* 日志区域 */
+  .log-section {
+    margin-bottom: 20px;
+  }
+
+  .log-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .btn-small {
+    background-color: #999999;
+    border-radius: 4px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .btn-small-text {
+    font-size: 12px;
+    color: #FFFFFF;
+  }
+
+  .log-content {
+    background-color: #1a1a2e;
+    border-radius: 6px;
+    padding: 10px;
+    min-height: 150px;
+    max-height: 300px;
+  }
+
+  .log-text {
+    font-size: 11px;
+    color: #00ff88;
+    margin-bottom: 4px;
+    lines: 3;
+    text-overflow: ellipsis;
+  }
+
+  .log-empty {
+    font-size: 12px;
+    color: #666666;
+    text-align: center;
+    margin-top: 40px;
+  }
+</style>

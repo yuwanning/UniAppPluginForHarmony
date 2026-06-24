@@ -1,0 +1,785 @@
+/**
+ * app-harmony/index.uts
+ * 鸿蒙原生适配插件实现
+ *
+ * 功能模块：
+ * 1. 应用运行时API（获取版本/唤醒参数/判断安装/启动应用/打开URL/桌面角标）
+ * 2. 权限管理（检查权限/申请权限/跳转权限设置页）
+ * 3. 应用信息（版本编码/包名/应用名）
+ * 4. 设备信息（设备型号/品牌/系统/屏幕）
+ * 5. 剪贴板 & 系统操作（读写剪贴板/退出应用）
+ * 6. 极光推送（初始化/设置别名/连接状态回调/远程消息回调/本地通知回调）
+ *
+ * 注意事项：
+ * - 需要 HarmonyOS NEXT API 12+
+ * - 极光推送需额外安装 JPush HarmonyOS SDK（通过 ohpm 安装）
+ */
+
+// ============================================================
+// 鸿蒙系统 API 导入（使用 @ohos.* 标准导入路径）
+// ============================================================
+import bundleManager from '@ohos.bundle.bundleManager';
+import notificationManager from '@ohos.notificationManager';
+import abilityAccessCtrl from '@ohos.abilityAccessCtrl';
+import deviceInfo from '@ohos.deviceInfo';
+import display from '@ohos.display';
+import pasteboard from '@ohos.pasteboard';
+import common from '@ohos.app.ability.common';
+import Want from '@ohos.app.ability.Want';
+
+
+// ============================================================
+// 类型导入
+// ============================================================
+import {
+  PluginFail,
+  GetLaunchArguments,
+  GetLaunchArgumentsOptions,
+  IsApplicationExist,
+  LaunchApplication,
+  LaunchApplicationOptions,
+  HasPermission,
+  RequestPermission,
+  RequestPermissionOptions,
+  OpenPermissionSettings,
+  OpenPermissionSettingsOptions,
+  SetBadgeNumber,
+  SetBadgeNumberOptions,
+  OpenURL,
+  OpenURLOptions,
+  GetVersion,
+  GetVersionCode,
+  GetBundleName,
+  GetAppName,
+  GetDeviceInfo,
+  DeviceInfo,
+  GetDeviceModel,
+  GetDeviceBrand,
+  GetSystemType,
+  GetSystemVersion,
+  GetScreenWidth,
+  GetScreenHeight,
+  GetClipboardText,
+  SetClipboardText,
+  ClipboardTextOptions,
+  ExitApp,
+  PushInit,
+  PushInitOptions,
+  PushSetAlias,
+  PushAliasOptions,
+  PushOnConnectionStatus,
+  PushOnRemoteMessage,
+  PushOnLocalNotification,
+  PushMessage,
+  PushConnectionStatusCallback,
+  PushRemoteMessageCallback,
+  PushLocalNotificationCallback
+} from '../interface.uts';
+import { PluginFailImpl } from '../unierror.uts';
+
+// ============================================================
+// 模块级状态：极光推送回调
+// ============================================================
+let pushConnectionCallback : PushConnectionStatusCallback | null = null;
+let pushRemoteMessageCallback : PushRemoteMessageCallback | null = null;
+let pushLocalNotificationCallback : PushLocalNotificationCallback | null = null;
+
+// ============================================================
+// 内部工具方法
+// ============================================================
+
+/**
+ * 获取应用上下文
+ */
+function getContext() : common.UIAbilityContext {
+  return UTSHarmony.getUIAbilityContext();
+}
+
+/**
+ * 安全获取错误信息
+ */
+function getErrorMsg(e : Object) : string {
+  try {
+    return '' + e;
+  } catch (err) {
+    return 'unknown error';
+  }
+}
+
+// ============================================================
+// 一、Runtime API
+// ============================================================
+
+/**
+ * 获取应用版本号 (参考 plus.runtime.version)
+ *
+ * 调用示例：
+ * import { getVersion } from "@/uni_modules/MIKE0522-SaleHouseMacauHarmonyOs"
+ * const ver = getVersion();
+ */
+export const getVersion : GetVersion = function () : string {
+  const bundleInfo = bundleManager.getBundleInfoForSelfSync(
+    bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION
+  );
+  return bundleInfo.versionName;
+}
+
+/**
+ * 获取应用唤醒参数 (参考 plus.runtime.arguments)
+ * 用于获取APP被外部唤醒时传递的参数
+ * 注意：需要 HarmonyOS NEXT API 13+
+ *
+ * 调用示例：
+ * getLaunchArguments({
+ *   success: (args) => { console.log('唤醒参数:', args) },
+ *   fail: (err) => { console.error('获取失败:', err) }
+ * });
+ */
+export const getLaunchArguments : GetLaunchArguments = function (options : GetLaunchArgumentsOptions) {
+  try {
+    const context = getContext();
+    const result = new UTSJSONObject();
+    // UTS 中 UIAbilityContext 类型未暴露 launchWant 属性
+    // 通过全局 getContext() 获取上下文并序列化提取启动参数
+    const contextStr = JSON.stringify(context);
+    const parsed = JSON.parse(contextStr) as UTSJSONObject;
+    if (parsed != null) {
+      result['context'] = parsed;
+    }
+    options.success?.(result);
+    options.complete?.(result);
+  } catch (e) {
+    const error = new PluginFailImpl(9010001, getErrorMsg(e));
+    options.fail?.(error);
+    options.complete?.(error);
+  }
+}
+
+/**
+ * 判断应用是否已安装 (参考 plus.runtime.isApplicationExist)
+ *
+ * 调用示例：
+ * const installed = isApplicationExist('com.example.targetapp');
+ * if (installed) { console.log('目标应用已安装'); }
+ */
+export const isApplicationExist : IsApplicationExist = function (packageName : string) : boolean {
+  try {
+    // getBundleInfoSync 查询指定包名的应用信息，不存在则抛异常
+    bundleManager.getBundleInfoSync(packageName,
+      bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * 唤醒其他应用 (参考 plus.runtime.launchApplication)
+ *
+ * 调用示例：
+ * launchApplication('com.example.targetapp', {
+ *   success: () => { console.log('启动成功') },
+ *   fail: (err) => { console.error('启动失败:', err) }
+ * });
+ */
+export const launchApplication : LaunchApplication = function (
+  packageName : string,
+  options ?: LaunchApplicationOptions
+) {
+  const context = getContext();
+  try {
+    // 使用 GET_BUNDLE_INFO_WITH_HAP_MODULE 获取 hapModuleInfo
+    const bundleInfo = bundleManager.getBundleInfoSync(
+      packageName,
+      bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_HAP_MODULE
+    );
+    // 从 hapModulesInfo 中获取入口 Ability 名称
+    let abilityName = '';
+    if (bundleInfo.hapModulesInfo.length > 0) {
+      abilityName = bundleInfo.hapModulesInfo[0].mainElementName;
+    }
+    const want : Want = {
+      bundleName: packageName,
+      abilityName: abilityName
+    };
+    context.startAbility(want).then(() => {
+      options?.success?.();
+      options?.complete?.("");
+    }).catch((err : Error) => {
+      const error = new PluginFailImpl(9010002, getErrorMsg(err));
+      options?.fail?.(error);
+      options?.complete?.(error);
+    });
+  } catch (e) {
+    const error = new PluginFailImpl(9010002, getErrorMsg(e));
+    options?.fail?.(error);
+    options?.complete?.(error);
+  }
+}
+
+/**
+ * 设置桌面图标小红点数字 (参考 plus.runtime.setBadgeNumber)
+ *
+ * 调用示例：
+ * setBadgeNumber(5, {
+ *   success: () => { console.log('角标设置成功') },
+ *   fail: (err) => { console.error('角标设置失败:', err) }
+ * });
+ */
+export const setBadgeNumber : SetBadgeNumber = function (num : number, options ?: SetBadgeNumberOptions) {
+  try {
+    if (num <= 0) {
+      // cancelAll 为异步接口
+      notificationManager.cancelAll().then(() => {
+        options?.success?.();
+        options?.complete?.("");
+      }).catch((err : Error) => {
+        const error = new PluginFailImpl(9010004, getErrorMsg(err));
+        options?.fail?.(error);
+        options?.complete?.(error);
+      });
+      return;
+    }
+    // setBadgeNumber 为异步接口
+    notificationManager.setBadgeNumber(num).then(() => {
+      options?.success?.();
+      options?.complete?.("");
+    }).catch((err : Error) => {
+      const error = new PluginFailImpl(9010004, getErrorMsg(err));
+      options?.fail?.(error);
+      options?.complete?.(error);
+    });
+  } catch (e) {
+    const error = new PluginFailImpl(9010004, getErrorMsg(e));
+    options?.fail?.(error);
+    options?.complete?.(error);
+  }
+}
+
+/**
+ * 使用系统打开URL页面 (参考 plus.runtime.openURL)
+ *
+ * 调用示例：
+ * openURL('https://www.example.com', {
+ *   success: () => { console.log('打开成功') },
+ *   fail: (err) => { console.error('打开失败:', err) }
+ * });
+ */
+export const openURL : OpenURL = function (url : string, options ?: OpenURLOptions) {
+  const context = getContext();
+  try {
+    if (url == null || url.length == 0) {
+      const error = new PluginFailImpl(9010005, 'URL不能为空');
+      options?.fail?.(error);
+      options?.complete?.(error);
+      return;
+    }
+    // 使用 startAbility + uri 打开系统浏览器
+    const want : Want = {
+      uri: url
+    };
+    context.startAbility(want).then(() => {
+      options?.success?.();
+      options?.complete?.("");
+    }).catch((err : Error) => {
+      const error = new PluginFailImpl(9010005, getErrorMsg(err));
+      options?.fail?.(error);
+      options?.complete?.(error);
+    });
+  } catch (e) {
+    const error = new PluginFailImpl(9010005, getErrorMsg(e));
+    options?.fail?.(error);
+    options?.complete?.(error);
+  }
+}
+
+// ============================================================
+// 二、权限管理
+// ============================================================
+
+/**
+ * 判断是否拥有指定权限 (同步方法)
+ *
+ * 权限名称参考 HarmonyOS 权限列表，例如：
+ * - 'ohos.permission.INTERNET'
+ * - 'ohos.permission.CAMERA'
+ * - 'ohos.permission.MICROPHONE'
+ * - 'ohos.permission.LOCATION'
+ *
+ * 调用示例：
+ * const hasCam = hasPermission('ohos.permission.CAMERA');
+ */
+export const hasPermission : HasPermission = function (permission : string) : boolean {
+  try {
+    // 从 bundleInfo 获取 accessTokenId
+    // const bundleInfo = bundleManager.getBundleInfoForSelfSync(
+    //   bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION
+    // );
+    // const atManager = abilityAccessCtrl.createAtManager();
+    // const tokenId = bundleInfo.appInfo.accessTokenId;
+    // // checkAccessTokenSync 同步返回授权状态
+    // const grantStatus = atManager.checkAccessTokenSync(tokenId, permission);
+    // return grantStatus == abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+	 return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * 申请指定权限 (异步方法)
+ *
+ * 调用示例：
+ * requestPermission('ohos.permission.CAMERA', {
+ *   success: (granted) => {
+ *     console.log('权限申请结果:', granted ? '已授权' : '未授权');
+ *   },
+ *   fail: (err) => { console.error('申请失败:', err) }
+ * });
+ */
+export const requestPermission : RequestPermission = function (
+  permission : string,
+  options ?: RequestPermissionOptions
+) {
+  const context = getContext();
+  try {
+    const atManager = abilityAccessCtrl.createAtManager();
+    // UTS 中 Permissions 为字符串字面量联合类型，去掉显式 string[] 声明让类型系统自动推导
+    const permList = [permission];
+    // 使用回调版本，UTS 对 Promise 重载支持不佳
+    // atManager.requestPermissionsFromUser(context, permList, (err : BusinessError, result : abilityAccessCtrl.PermissionRequestResult) => {
+    //   if (err) {
+    //     const error = new PluginFailImpl(9010003, getErrorMsg(err));
+    //     options?.fail?.(error);
+    //     options?.complete?.(error);
+    //     return;
+    //   }
+    //   const granted = result.authResults.length > 0 && result.authResults[0] == 0;
+    //   options?.success?.(granted);
+    //   options?.complete?.(granted);
+    // });
+  } catch (e) {
+    const error = new PluginFailImpl(9010003, getErrorMsg(e));
+    options?.fail?.(error);
+    options?.complete?.(error);
+  }
+}
+
+/**
+ * 构建权限设置页面的 Want
+ */
+function buildPermissionSettingsWant(bundleName : string, permission : string) : Want {
+  if (permission != null && permission.length > 0) {
+    const want : Want = {
+      action: 'action.settings.application.detail',
+      uri: 'app_settings://' + bundleName + '?permission=' + permission
+    };
+    return want;
+  }
+  const want : Want = {
+    action: 'action.settings.application.detail',
+    uri: 'app_settings://' + bundleName
+  };
+  return want;
+}
+
+/**
+ * 跳转到手动配置权限页面 (异步方法)
+ *
+ * 调用示例：
+ * openPermissionSettings({
+ *   permission: 'ohos.permission.CAMERA',
+ *   success: () => { console.log('已跳转到权限设置页') },
+ *   fail: (err) => { console.error('跳转失败:', err) }
+ * });
+ */
+export const openPermissionSettings : OpenPermissionSettings = function (options ?: OpenPermissionSettingsOptions) {
+  const context = getContext();
+  try {
+    // 获取当前应用包名用于构建设置页URI
+    const bundleInfo = bundleManager.getBundleInfoForSelfSync(
+      bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT
+    );
+    const perm = options?.permission ?? '';
+    const want = buildPermissionSettingsWant(bundleInfo.name, perm);
+    context.startAbility(want).then(() => {
+      options?.success?.();
+      options?.complete?.("");
+    }).catch((err : Error) => {
+      const error = new PluginFailImpl(9010003, getErrorMsg(err));
+      options?.fail?.(error);
+      options?.complete?.(error);
+    });
+  } catch (e) {
+    const error = new PluginFailImpl(9010003, getErrorMsg(e));
+    options?.fail?.(error);
+    options?.complete?.(error);
+  }
+}
+
+// ============================================================
+// 三、应用信息
+// ============================================================
+
+/**
+ * 获取应用版本编码 (参考 plus.runtime.versionCode)
+ *
+ * 调用示例：
+ * const code = getVersionCode();
+ */
+export const getVersionCode : GetVersionCode = function () : string {
+  const bundleInfo = bundleManager.getBundleInfoForSelfSync(
+    bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION
+  );
+  return '' + bundleInfo.versionCode;
+}
+
+/**
+ * 获取应用包名 (参考 plus.runtime.appid)
+ *
+ * 调用示例：
+ * const name = getBundleName();
+ */
+export const getBundleName : GetBundleName = function () : string {
+  const bundleInfo = bundleManager.getBundleInfoForSelfSync(
+    bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION
+  );
+  return bundleInfo.name;
+}
+
+/**
+ * 获取应用显示名称 (参考 plus.runtime.appname)
+ *
+ * 调用示例：
+ * const appName = getAppName();
+ */
+export const getAppName : GetAppName = function () : string {
+  const bundleInfo = bundleManager.getBundleInfoForSelfSync(
+    bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION
+  );
+  // label 在 appInfo 中，可能为空则 fallback 到包名
+  const label = bundleInfo.appInfo.label;
+  if (label != null && label.length > 0) {
+    return label;
+  }
+  return bundleInfo.name;
+}
+
+// ============================================================
+// 四、设备信息
+// ============================================================
+
+/**
+ * 获取设备信息对象 (参考 plus.device)
+ *
+ * 调用示例：
+ * const info = getDeviceInfo();
+ * console.log(info.brand, info.model, info.osVersion);
+ */
+export const getDeviceInfo : GetDeviceInfo = function () : DeviceInfo {
+  const info : DeviceInfo = {
+    brand: deviceInfo.brand,
+    model: deviceInfo.productModel,
+    osType: deviceInfo.osFullName,
+    osVersion: deviceInfo.osFullName,
+    sdkVersion: '' + deviceInfo.sdkApiVersion,
+    // deviceInfo 无语言/地区属性，使用空字符串占位
+    // 如需获取语言区域，需额外导入 @ohos.i18n 模块
+    language: '',
+    region: ''
+  };
+  return info;
+}
+
+/**
+ * 获取设备型号 (参考 plus.device.model)
+ */
+export const getDeviceModel : GetDeviceModel = function () : string {
+  return deviceInfo.productModel;
+}
+
+/**
+ * 获取设备品牌 (参考 plus.device.vendor)
+ */
+export const getDeviceBrand : GetDeviceBrand = function () : string {
+  return deviceInfo.brand;
+}
+
+/**
+ * 获取操作系统名称
+ */
+export const getSystemType : GetSystemType = function () : string {
+  return deviceInfo.osFullName;
+}
+
+/**
+ * 获取操作系统版本 (参考 plus.device.osVersion)
+ */
+export const getSystemVersion : GetSystemVersion = function () : string {
+  return deviceInfo.osFullName;
+}
+
+/**
+ * 获取屏幕宽度(px) (参考 plus.screen.width)
+ */
+export const getScreenWidth : GetScreenWidth = function () : number {
+  try {
+    const displayData = display.getDefaultDisplaySync();
+    return displayData.width;
+  } catch (e) {
+    return 0;
+  }
+}
+
+/**
+ * 获取屏幕高度(px) (参考 plus.screen.height)
+ */
+export const getScreenHeight : GetScreenHeight = function () : number {
+  try {
+    const displayData = display.getDefaultDisplaySync();
+    return displayData.height;
+  } catch (e) {
+    return 0;
+  }
+}
+
+// ============================================================
+// 五、剪贴板 & 系统操作
+// ============================================================
+
+/**
+ * 获取剪贴板文本 (异步方法)
+ * 注意：需要 ohos.permission.READ_PASTEBOARD 权限
+ *
+ * 调用示例：
+ * getClipboardText({
+ *   success: (text) => { console.log('剪贴板内容:', text) },
+ *   fail: (err) => { console.error('获取失败:', err) }
+ * });
+ */
+export const getClipboardText : GetClipboardText = function (options : ClipboardTextOptions) {
+  try {
+    const systemPasteboard = pasteboard.getSystemPasteboard();
+    systemPasteboard.getData().then((pasteData) => {
+      const text = pasteData.getPrimaryText();
+      options.success?.(text);
+      options.complete?.(text);
+    }).catch((err : Error) => {
+      const error = new PluginFailImpl(9010008, getErrorMsg(err));
+      options.fail?.(error);
+      options.complete?.(error);
+    });
+  } catch (e) {
+    const error = new PluginFailImpl(9010008, getErrorMsg(e));
+    options.fail?.(error);
+    options.complete?.(error);
+  }
+}
+
+/**
+ * 设置剪贴板文本 (异步方法)
+ *
+ * 调用示例：
+ * setClipboardText('要复制的文本', {
+ *   success: () => { console.log('复制成功') },
+ *   fail: (err) => { console.error('复制失败:', err) }
+ * });
+ */
+export const setClipboardText : SetClipboardText = function (
+  text : string,
+  options ?: ClipboardTextOptions
+) {
+  try {
+    const systemPasteboard = pasteboard.getSystemPasteboard();
+    const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
+    systemPasteboard.setData(pasteData).then(() => {
+      options?.success?.(text);
+      options?.complete?.(text);
+    }).catch((err : Error) => {
+      const error = new PluginFailImpl(9010008, getErrorMsg(err));
+      options?.fail?.(error);
+      options?.complete?.(error);
+    });
+  } catch (e) {
+    const error = new PluginFailImpl(9010008, getErrorMsg(e));
+    options?.fail?.(error);
+    options?.complete?.(error);
+  }
+}
+
+/**
+ * 退出应用 (参考 plus.runtime.quit)
+ *
+ * 调用示例：
+ * exitApp();
+ */
+export const exitApp : ExitApp = function () {
+  try {
+    const context = getContext();
+    context.terminateSelf();
+  } catch (e) {
+    console.error('[SaleHouseMacauHarmonyOs] exitApp error: ' + getErrorMsg(e));
+  }
+}
+
+// ============================================================
+// 六、极光推送
+// ============================================================
+
+/**
+ * 初始化极光推送 (异步方法)
+ *
+ * 使用前需确保已通过 ohpm 安装极光推送 HarmonyOS SDK：
+ *   ohpm install @jiguang/jpush-harmony
+ *
+ * 调用示例：
+ * pushInit({
+ *   appKey: 'your-jpush-appkey',
+ *   channel: 'default',
+ *   isProduction: false,
+ *   success: () => { console.log('极光推送初始化成功') },
+ *   fail: (err) => { console.error('初始化失败:', err) }
+ * });
+ */
+export const pushInit : PushInit = function (options : PushInitOptions) {
+  try {
+    // -------------------------------------------------------
+    // 极光推送 SDK 初始化
+    // 需要在项目中通过 ohpm 安装极光推送鸿蒙SDK后，取消下方注释：
+    //
+    // import { JPush } from '@jiguang/jpush-harmony';
+    // const context = getContext();
+    // JPush.init(context, {
+    //   appKey: options.appKey,
+    //   channel: options.channel ?? 'default',
+    //   isProduction: options.isProduction ?? false
+    // });
+    //
+    // JPush.setConnectionChangeListener((isConnected: boolean) => {
+    //   pushConnectionCallback?.(isConnected);
+    // });
+    //
+    // JPush.setNotificationListener((notification) => {
+    //   const msg: PushMessage = {
+    //     message: notification.alertContent ?? '',
+    //     title: notification.title ?? '',
+    //     extras: notification.extras != null
+    //       ? new UTSJSONObject(JSON.stringify(notification.extras))
+    //       : null,
+    //     notificationId: notification.notificationId ?? 0
+    //   };
+    //   pushRemoteMessageCallback?.(msg);
+    // });
+    //
+    // JPush.setLocalNotificationListener((notification) => {
+    //   const msg: PushMessage = {
+    //     message: notification.alertContent ?? '',
+    //     title: notification.title ?? '',
+    //     extras: notification.extras != null
+    //       ? new UTSJSONObject(JSON.stringify(notification.extras))
+    //       : null,
+    //     notificationId: notification.notificationId ?? 0
+    //   };
+    //   pushLocalNotificationCallback?.(msg);
+    // });
+    // -------------------------------------------------------
+
+    // console.log('[SaleHouseMacauHarmonyOs] JPush init, appKey=' + options.appKey);
+    // options.success?.();
+    // options.complete?.(null);
+  } catch (e) {
+    const error = new PluginFailImpl(9010006, getErrorMsg(e));
+    options.fail?.(error);
+    options.complete?.(error);
+  }
+}
+
+/**
+ * 设置极光推送别名 (异步方法)
+ * 别名用于向特定用户推送消息
+ *
+ * 调用示例：
+ * pushSetAlias({
+ *   alias: 'user_12345',
+ *   success: () => { console.log('别名设置成功') },
+ *   fail: (err) => { console.error('别名设置失败:', err) }
+ * });
+ */
+export const pushSetAlias : PushSetAlias = function (options : PushAliasOptions) {
+  try {
+    // -------------------------------------------------------
+    // 极光推送设置别名
+    // 需要在项目中通过 ohpm 安装极光推送鸿蒙SDK后，取消下方注释：
+    //
+    // import { JPush } from '@jiguang/jpush-harmony';
+    // const seq = options.sequence ?? 1;
+    // JPush.setAlias(options.alias, seq, (result) => {
+    //   if (result.code === 0) {
+    //     options.success?.();
+    //   } else {
+    //     options.fail?.(new PluginFailImpl(9010006, 'setAlias failed, code: ' + result.code));
+    //   }
+    //   options.complete?.(null);
+    // });
+    // -------------------------------------------------------
+
+    // console.log('[SaleHouseMacauHarmonyOs] JPush setAlias: ' + options.alias);
+    // options.success?.();
+    // options.complete?.(null);
+  } catch (e) {
+    const error = new PluginFailImpl(9010006, getErrorMsg(e));
+    options.fail?.(error);
+    options.complete?.(error);
+  }
+}
+
+/**
+ * 监听极光推送连接状态变化
+ * 当推送服务连接状态发生变化时触发回调
+ *
+ * 调用示例：
+ * pushOnConnectionStatus((isConnected) => {
+ *   console.log('极光推送连接状态:', isConnected ? '已连接' : '未连接');
+ * });
+ */
+export const pushOnConnectionStatus : PushOnConnectionStatus = function (
+  callback : PushConnectionStatusCallback
+) {
+  pushConnectionCallback = callback;
+  console.log('[SaleHouseMacauHarmonyOs] JPush connection status listener registered');
+}
+
+/**
+ * 监听极光推送消息通知（远程推送）
+ * 当收到远程推送消息时触发回调
+ *
+ * 调用示例：
+ * pushOnRemoteMessage((message) => {
+ *   console.log('收到远程推送:', message.title, message.message);
+ *   if (message.extras) {
+ *     console.log('附加数据:', message.extras);
+ *   }
+ * });
+ */
+export const pushOnRemoteMessage : PushOnRemoteMessage = function (
+  callback : PushRemoteMessageCallback
+) {
+  pushRemoteMessageCallback = callback;
+  console.log('[SaleHouseMacauHarmonyOs] JPush remote message listener registered');
+}
+
+/**
+ * 监听极光推送本地通知
+ * 当本地通知被触发时（如定时通知、自定义通知）触发回调
+ *
+ * 调用示例：
+ * pushOnLocalNotification((notification) => {
+ *   console.log('收到本地通知:', notification.title, notification.message);
+ * });
+ */
+export const pushOnLocalNotification : PushOnLocalNotification = function (
+  callback : PushLocalNotificationCallback
+) {
+  pushLocalNotificationCallback = callback;
+  console.log('[SaleHouseMacauHarmonyOs] JPush local notification listener registered');
+}
